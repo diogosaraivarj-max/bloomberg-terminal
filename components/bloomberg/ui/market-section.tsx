@@ -5,11 +5,13 @@ import { useAtom } from "jotai";
 import { AlertTriangle } from "lucide-react";
 import { MarketRow } from ".";
 import { showFuturesAtom, showMoversAtom, showRatiosAtom, showVolatilityAtom } from "../atoms";
+import { activeWatchlistAtom, watchlistsAtom } from "../atoms/terminal-ui";
 import { bloombergColors, cn } from "../lib/theme-config";
-import type { FilterState, MarketItem } from "../types";
+import type { MarketItem, RegionKey } from "../types";
 
 type MarketSectionProps = {
   title: string;
+  region: RegionKey;
   items: MarketItem[];
   sectionNum: string;
   isDarkMode: boolean;
@@ -19,6 +21,7 @@ type MarketSectionProps = {
 
 export function MarketSection({
   title,
+  region,
   items,
   sectionNum,
   isDarkMode,
@@ -30,24 +33,30 @@ export function MarketSection({
   const [showVolatility] = useAtom(showVolatilityAtom);
   const [showRatios] = useAtom(showRatiosAtom);
   const [showFutures] = useAtom(showFuturesAtom);
+  const [watchlists] = useAtom(watchlistsAtom);
+  const [activeWatchlist] = useAtom(activeWatchlistAtom);
 
   const colors = isDarkMode ? bloombergColors.dark : bloombergColors.light;
   const fixedColumnClass = "w-[120px] sm:w-[140px] whitespace-nowrap overflow-hidden text-ellipsis";
-  const region = title.toLowerCase().replace("/", "");
 
   // Apply section-level filters
   let filteredItems = [...items];
 
+  const watchlist = watchlists.find((list) => list.name === activeWatchlist);
+  if (watchlist) {
+    filteredItems = filteredItems.filter((item) => watchlist.indices.includes(item.id));
+  }
+
   // Only show movers if the filter is active
   // We consider an item a "mover" if its percentage change is significant (> 1% or < -1%)
   if (showMovers) {
-    filteredItems = filteredItems.filter((item) => Math.abs(item.pctChange) > 1.0);
+    filteredItems = filteredItems.filter((item) => Math.abs(item.pctChange ?? 0) > 1.0);
   }
 
   // Only show items with significant volatility if the filter is active
-  // We consider an item volatile if its AVAT value is high (> 10 or < -10)
+  // Same cut-off as HIGH VOL in the volatility view: 15% annualized
   if (showVolatility) {
-    filteredItems = filteredItems.filter((item) => Math.abs(item.avat) > 10.0);
+    filteredItems = filteredItems.filter((item) => (item.volatility?.historicalVol ?? 0) >= 15);
   }
 
   // Only show ratio items if the filter is active
@@ -58,7 +67,7 @@ export function MarketSection({
         // Consider major indices as ratio items for demonstration purposes
         ["S&P", "DOW", "NASDAQ", "FTSE"].some((term) => item.id.includes(term)) ||
         // Items with specific P/E ratio characteristics (using ytd as a proxy)
-        Math.abs(item.ytd) > 10.0
+        Math.abs(item.ytd ?? 0) > 10.0
     );
   }
 
@@ -70,7 +79,7 @@ export function MarketSection({
         // Consider these specific indices as futures-related for demonstration
         ["DAX", "CAC", "IBEX", "NIKKEI", "HANG SENG"].some((term) => item.id.includes(term)) ||
         // Items with specific characteristics (using avat as a proxy)
-        Math.abs(item.avat) > 20.0
+        Math.abs(item.avat ?? 0) > 20.0
     );
   }
 

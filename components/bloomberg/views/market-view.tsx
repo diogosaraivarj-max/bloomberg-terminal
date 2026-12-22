@@ -23,7 +23,7 @@ export function MarketView({ isDarkMode }: MarketViewProps) {
     );
   }
 
-  if (error) {
+  if (!data) {
     return (
       <div className="p-8 text-center">
         <p className="text-red-500 font-mono">Error loading market data</p>
@@ -34,6 +34,13 @@ export function MarketView({ isDarkMode }: MarketViewProps) {
 
   return (
     <div>
+      {(error || data.dataSource === "unavailable") && (
+        <div role="alert" className="bg-red-700 text-white text-xs font-mono px-2 py-1">
+          {error
+            ? "Could not refresh market data. The prices below are from the last update."
+            : "Yahoo Finance is unavailable right now. No prices to show; trying again soon."}
+        </div>
+      )}
       <div className="overflow-x-auto">
         <MarketTable data={data} isDarkMode={isDarkMode} />
       </div>

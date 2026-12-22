@@ -265,13 +265,16 @@ export default function BloombergTerminal() {
         isDarkMode={isDarkMode}
       />
 
-      <Watchlist
-        isOpen={isWatchlistOpen}
-        onClose={() => setIsWatchlistOpen(false)}
-        isDarkMode={isDarkMode}
-        marketIndices={allMarketIndices()}
-        onSave={handleWatchlistSave}
-      />
+      {/* Mounted on open, so it starts from the indices loaded by then */}
+      {isWatchlistOpen && (
+        <Watchlist
+          isOpen={true}
+          onClose={() => setIsWatchlistOpen(false)}
+          isDarkMode={isDarkMode}
+          marketIndices={allMarketIndices()}
+          onSave={handleWatchlistSave}
+        />
+      )}
 
       <ShortcutsHelp
         shortcuts={shortcuts}

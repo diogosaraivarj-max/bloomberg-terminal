@@ -1,6 +1,5 @@
 import { atom } from "jotai";
-import { marketData as fallbackData } from "../lib/marketData";
-import type { FilterState, MarketData } from "../types";
+import type { FilterState, RmiRange } from "../types";
 
 // Global state to prevent multiple API calls across component instances
 const GlobalState = {
@@ -22,8 +21,8 @@ export const currentViewAtom = atom<"market" | "news" | "movers" | "volatility" 
 // RMI view state atoms
 export const rmiSelectedRegionAtom = atom<"americas" | "emea" | "asiaPacific">("americas");
 export const rmiSelectedSecurityAtom = atom<string>("");
-export const rmiBenchmarkIndexAtom = atom<string | undefined>("SPX:IND");
-export const rmiTimeRangeAtom = atom<"1D" | "1W" | "1M" | "3M" | "YTD" | "1Y">("1M");
+export const rmiBenchmarkIndexAtom = atom<string | undefined>("S&P 500");
+export const rmiTimeRangeAtom = atom<RmiRange>("1M");
 
 // Filter state atoms
 export const showMoversAtom = atom(false);
@@ -51,12 +50,9 @@ export const filtersAtom = atom(
 );
 
 // Market data atoms
-export const marketDataAtom = atom<MarketData>(fallbackData);
 export const isLoadingAtom = atom(false);
 export const lastUpdatedAtom = atom<Date | null>(null);
 export const lastServerFetchAtom = atom<Date | null>(null);
-export const dataSourceAtom = atom<string>("local");
-export const isFromRedisAtom = atom(false);
 export const isRealTimeEnabledAtom = atom(false);
 export const lastSparklineUpdateAtom = atom<Date | null>(null);
 export const updatedCellsAtom = atom<Record<string, boolean>>({});

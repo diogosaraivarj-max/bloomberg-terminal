@@ -6,7 +6,7 @@ Clone of the Bloomberg Terminal built with Next.js 15, React 19, and TypeScript.
 
 ## Features
 
-- **Real-time Market Data**: Simulated market updates with configurable refresh rates
+- **Market Data**: Quotes for 18 world indices from Yahoo Finance, refreshed every 5 minutes, or every 30 seconds in LIVE mode
 - **Multiple Views**: Market data, news, market movers, and volatility analysis
 - **Interactive UI**: Terminal-like interface with keyboard shortcuts
 - **Watchlist**: Create and manage lists of financial instruments
@@ -19,7 +19,8 @@ Clone of the Bloomberg Terminal built with Next.js 15, React 19, and TypeScript.
 - **UI Library**: React 19 with shadcn/ui components
 - **Styling**: Tailwind CSS
 - **State Management**: Jotai for local state, React Query for server state
-- **Data Storage**: Upstash Redis
+- **Data Sources**: Yahoo Finance (quotes, history, news), Alpha Vantage (news, optional)
+- **Cache**: In memory, or Upstash Redis (optional)
 - **Animation**: Motion (formerly Framer Motion)
 - **Linting/Formatting**: Biome.js
 
@@ -30,24 +31,34 @@ Clone of the Bloomberg Terminal built with Next.js 15, React 19, and TypeScript.
 - Node LTS
 - pnpm
 
+### Running
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Open http://localhost:3000. No key is needed for quotes.
+
 ### Environment Variables
 
-Create a `.env.local` file with the following variables:
+All are optional. Copy `.env.local.example` to `.env.local` and fill in what you want:
 
-```
-# Upstash Redis connection details
-UPSTASH_REDIS_REST_URL=your_upstash_redis_url
-UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
+| Variable | Enables | Without it |
+| --- | --- | --- |
+| `ALPHA_VANTAGE_API_KEY` | News with summaries | News headlines from Yahoo Finance |
+| `OPENAI_API_KEY` | AI market analysis | The AI panels say it is not configured |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Cache and AI rate limit shared between server instances | Both are kept in memory |
+| `ALLOWED_ORIGINS` | Restricts which sites may call the AI endpoint | Set it in production |
 
-# Alpha Vantage API key for market data
-ALPHA_VANTAGE_API_KEY=your_alpha_vantage_api_key
+### About the data
 
-# OpenAI API key for AI features
-OPENAI_API_KEY=your_openai_api_key
-
-# Allowed origins for API access (comma-separated list, no spaces)
-ALLOWED_ORIGINS=https://your-domain.com,http://localhost:3000
-```
+- Yahoo Finance's endpoints are unofficial. They can change without notice, and some exchanges are delayed. Use this for personal tracking, not for trading or a commercial product.
+- Nothing is simulated. A figure the source does not provide is shown as `N/A`. If the source fails, the last quote may be shown for up to 15 minutes, marked with `*`.
+- **Δ AVAT** compares the session's volume with the average of the previous four sessions at the same time of day.
+- **%YtdCur** is the year-to-date return converted to USD or CAD.
+- **Implied volatility** exists only for the S&P 500 (VIX) and the Dow Jones (VXD).
+- The Ratios and Futures filters select fixed groups of indices; they do not use ratio or futures data.
 
 ## Project Structure
 
@@ -55,7 +66,7 @@ The project is structured as follows:
 
 - `/app`: Next.js App Router pages and API routes
 - `/components/bloomberg`: Terminal-specific components
-  - `/api`: API client functions for market data fetching and simulation
+  - `/api`: API client functions for market data, history and news
   - `/atoms`: Jotai atoms for local state management
   - `/core`: Core Bloomberg Terminal components
     - Reusable UI elements specific to the terminal (buttons, modals, etc.)
@@ -71,7 +82,7 @@ The project is structured as follows:
   - `/views`: Main view components for different terminal screens
     - Market view, news view, volatility view, etc.
 - `/components/ui`: shadcn/ui base components (design system)
-- `/lib`: Application-wide utility functions and shared code
+- `/lib`: Server-side data clients, market calculations and cache
 - `/public`: Static assets and images
 
 ### Component Organization Philosophy

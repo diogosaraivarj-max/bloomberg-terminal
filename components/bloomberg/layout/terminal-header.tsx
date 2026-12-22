@@ -4,7 +4,6 @@ import {
   Activity,
   AlertTriangle,
   BarChart2,
-  Database,
   HelpCircle,
   Moon,
   Newspaper,
@@ -45,7 +44,6 @@ export function TerminalHeader({
   const {
     isLoading,
     isRealTimeEnabled,
-    isFromRedis,
     dataSource,
     lastUpdated,
     refreshData,
@@ -121,7 +119,7 @@ export function TerminalHeader({
         {isDarkMode ? "LIGHT" : "DARK"}
       </BloombergButton>
 
-      {/* Redis Control Buttons */}
+      {/* Data controls */}
       <div className="ml-auto flex items-center gap-2">
         <BloombergButton color="accent" onClick={refreshData} disabled={isLoading}>
           REFR
@@ -140,13 +138,11 @@ export function TerminalHeader({
             <RefreshCw className="h-3 w-3 animate-spin" />
           ) : isRealTimeEnabled ? (
             <Wifi className="h-3 w-3 text-green-500" />
-          ) : isFromRedis ? (
-            <Database className="h-3 w-3 text-green-500" />
-          ) : (
+          ) : dataSource === "unavailable" ? (
             <AlertTriangle className="h-3 w-3 text-yellow-500" />
-          )}
-          <span className={isFromRedis ? "text-green-500" : "text-yellow-500"}>
-            {dataSource === "alpha-vantage" ? "API" : isFromRedis ? "Redis" : "Local"}
+          ) : null}
+          <span className={dataSource === "yahoo-finance" ? "text-green-500" : "text-yellow-500"}>
+            {dataSource === "yahoo-finance" ? "Yahoo" : "No data"}
           </span>
           {getDataFreshnessIndicator()}
           {lastUpdated && <span className="text-gray-400">{lastUpdated.toLocaleTimeString()}</span>}

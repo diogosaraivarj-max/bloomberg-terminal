@@ -3,16 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
-import { fetchMarketData, simulateMarketUpdate } from "../api/market-data";
+import { fetchMarketData } from "../api/market-data";
 import {
-  dataSourceAtom,
-  isFromRedisAtom,
   isRealTimeEnabledAtom,
   lastUpdatedAtom,
   updatedCellsAtom,
   updatedSparklinesAtom,
 } from "../atoms";
-import type { MarketData, MarketItem } from "../types";
+import type { MarketData, MarketItem, RegionKey } from "../types";
 
 // Query keys
 export const MARKET_DATA_KEY = "marketData";
@@ -26,8 +24,6 @@ export function useMarketDataQuery() {
   const [updatedSparklines, setUpdatedSparklines] = useAtom(updatedSparklinesAtom);
   const [lastUpdated, setLastUpdated] = useAtom(lastUpdatedAtom);
   const [isRealTimeEnabled, setIsRealTimeEnabled] = useAtom(isRealTimeEnabledAtom);
-  const [dataSource, setDataSource] = useAtom(dataSourceAtom);
-  const [isFromRedis, setIsFromRedis] = useAtom(isFromRedisAtom);
 
   // Refs for tracking updates
   const prevDataRef = useRef<MarketData | null>(null);
@@ -45,15 +41,19 @@ export function useMarketDataQuery() {
     // Configure polling based on isRealTimeEnabled
     refetchInterval: isRealTimeEnabled ? 30000 : 300000, // 30 seconds in real-time mode, 5 minutes otherwise
     staleTime: 10000, // 10 seconds
+    structuralSharing: false,
     refetchOnWindowFocus: false,
     gcTime: 3600000, // 1 hour
   });
 
   // Track changes between previous and current data
   useEffect(() => {
-    // Skip if no data or no previous data
-    if (!marketData || !prevDataRef.current) {
+    if (!marketData) return;
+
+    // Nothing to compare the first load with
+    if (!prevDataRef.current) {
       prevDataRef.current = marketData;
+      setLastUpdated(new Date(marketData.lastUpdated));
       return;
     }
 
@@ -70,7 +70,7 @@ export function useMarketDataQuery() {
     const newUpdatedSparklines: Record<string, boolean> = {};
 
     // Compare with previous data to highlight changes
-    for (const region of ["americas", "emea", "asiaPacific"]) {
+    for (const region of ["americas", "emea", "asiaPacific"] as RegionKey[]) {
       if (
         !oldData[region] ||
         !newData[region] ||
@@ -92,44 +92,23 @@ export function useMarketDataQuery() {
           }
 
           // Check if sparkline data has changed
-          if (JSON.stringify(oldItem.sparkline1) !== JSON.stringify(newItem.sparkline1)) {
+          if (JSON.stringify(oldItem.sparkline2) !== JSON.stringify(newItem.sparkline2)) {
             newUpdatedSparklines[`${region}-${newItem.id}`] = true;
           }
         }
       }
     }
 
-    // Only update atoms if there are actual changes
-    if (Object.keys(newUpdatedCells).length > 0) {
-      setUpdatedCells(newUpdatedCells);
-    }
-
-    if (Object.keys(newUpdatedSparklines).length > 0) {
-      setUpdatedSparklines(newUpdatedSparklines);
-    }
+    // Highlight only what changed in this update
+    setUpdatedCells(newUpdatedCells);
+    setUpdatedSparklines(newUpdatedSparklines);
 
     // Update last updated time
-    setLastUpdated(new Date());
-
-    // Update data source info if it exists
-    if (newData.source) {
-      setDataSource(newData.source);
-    }
-
-    if (newData.fromRedis !== undefined) {
-      setIsFromRedis(newData.fromRedis);
-    }
+    setLastUpdated(new Date(marketData.lastUpdated));
 
     // Update the previous data ref
     prevDataRef.current = marketData;
-  }, [
-    marketData,
-    setUpdatedCells,
-    setUpdatedSparklines,
-    setLastUpdated,
-    setDataSource,
-    setIsFromRedis,
-  ]);
+  }, [marketData, setUpdatedCells, setUpdatedSparklines, setLastUpdated]);
 
   // Toggle real-time updates
   const toggleRealTimeUpdates = useCallback(() => {
@@ -150,8 +129,7 @@ export function useMarketDataQuery() {
     updatedCells,
     updatedSparklines,
     isRealTimeEnabled,
-    dataSource,
-    isFromRedis,
+    dataSource: marketData?.dataSource,
     toggleRealTimeUpdates,
     refreshData,
   };

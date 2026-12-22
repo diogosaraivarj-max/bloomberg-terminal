@@ -1,17 +1,47 @@
-import { Redis } from "@upstash/redis";
-import { type NextRequest, NextResponse } from "next/server";
-
-// Initialize Redis client
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN,
-});
+import { redis } from "@/lib/redis";
+import type { NextRequest } from "next/server";
 
 // Rate limit configuration
 type RateLimitConfig = {
   maxRequests: number; // Maximum requests per window
   windowInSeconds: number; // Time window in seconds
 };
+
+// Used without Redis. It counts per server process, which is enough to run locally.
+const memoryWindows = new Map<string, { count: number; expiresAt: number }>();
+
+function countInMemory(key: string, windowInSeconds: number) {
+  const now = Date.now();
+  if (memoryWindows.size > 1000) {
+    for (const [k, window] of memoryWindows) {
+      if (window.expiresAt <= now) memoryWindows.delete(k);
+    }
+  }
+  let window = memoryWindows.get(key);
+  if (!window || window.expiresAt <= now) {
+    window = { count: 0, expiresAt: now + windowInSeconds * 1000 };
+    memoryWindows.set(key, window);
+  }
+  window.count++;
+  return { count: window.count, ttl: Math.ceil((window.expiresAt - now) / 1000) };
+}
+
+async function countRequest(key: string, windowInSeconds: number) {
+  if (redis) {
+    try {
+      const count = await redis.incr(key);
+      let ttl = await redis.ttl(key);
+      if (ttl < 0) {
+        await redis.expire(key, windowInSeconds);
+        ttl = windowInSeconds;
+      }
+      return { count, ttl };
+    } catch (error) {
+      console.warn("Redis rate limit failed, counting in memory:", (error as Error).message);
+    }
+  }
+  return countInMemory(key, windowInSeconds);
+}
 
 export async function rateLimit(
   req: NextRequest,
@@ -21,33 +51,12 @@ export async function rateLimit(
   const forwarded = req.headers.get("x-forwarded-for");
   const ip = forwarded ? forwarded.split(",")[0] : req.headers.get("x-real-ip") || "anonymous";
 
-  // Create a unique key for this IP and endpoint
-  const key = `rate-limit:ai:${ip}`;
-
-  // Get current count and timestamp
-  const now = Math.floor(Date.now() / 1000);
-  const windowExpiry = now + config.windowInSeconds;
-
-  // Use Redis to track request count
-  const count = await redis.incr(key);
-
-  // Get TTL for the key
-  const ttl = await redis.ttl(key);
-  const expiry = ttl > 0 ? Math.floor(Date.now() / 1000) + ttl : windowExpiry;
-
-  // Set expiry if this is the first request in the window
-  if (count === 1) {
-    await redis.expire(key, config.windowInSeconds);
-  }
-
-  // Calculate time until reset
-  const reset = expiry || windowExpiry;
-  const remaining = Math.max(0, config.maxRequests - count);
+  const { count, ttl } = await countRequest(`rate-limit:ai:${ip}`, config.windowInSeconds);
 
   return {
     success: count <= config.maxRequests,
     limit: config.maxRequests,
-    remaining,
-    reset,
+    remaining: Math.max(0, config.maxRequests - count),
+    reset: Math.floor(Date.now() / 1000) + ttl,
   };
 }

@@ -11,53 +11,26 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowDown, ArrowLeft, ArrowUp, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BloombergButton } from "../core/bloomberg-button";
+import { formatNumber } from "../lib/format";
+import { REGION_NAMES } from "../lib/regions";
 import { bloombergColors } from "../lib/theme-config";
+import type { MarketData, RegionKey, VolatilityMetrics } from "../types";
 import { Sparkline } from "../ui/sparkline";
 
-interface MarketIndex {
-  id: string;
-  num: string;
-  rmi: string;
-  value: number;
-  change: number;
-  pctChange: number;
-  avat: number;
-  time: string;
-  ytd: number;
-  ytdCur: number;
-  sparkline1?: number[];
-  sparkline2?: number[];
-  twoDayData?: { date: string; value: number }[];
-  region?: string;
-}
-
-interface VolatilityData {
+interface VolatilityData extends VolatilityMetrics {
   id: string;
   region: string;
-  historicalVol: number;
-  impliedVol?: number;
-  volRatio: number;
-  volTrend: "up" | "down" | "stable";
-  dailyRange: number;
-  weeklyRange: number;
-  rsi?: number;
-  sparkline: number[];
-  value: number;
-  change: number;
-  pctChange: number;
+  regionKey: RegionKey;
+  value: number | null;
+  pctChange: number | null;
 }
 
 interface VolatilityViewProps {
   isDarkMode: boolean;
   onBack: () => void;
-  marketData: {
-    americas: MarketIndex[];
-    emea: MarketIndex[];
-    asiaPacific: MarketIndex[];
-    lastUpdated?: string;
-  };
+  marketData?: MarketData;
   onRefresh: () => void;
   isLoading: boolean;
 }
@@ -69,7 +42,6 @@ export default function VolatilityView({
   onRefresh,
   isLoading,
 }: VolatilityViewProps) {
-  const [volatilityData, setVolatilityData] = useState<VolatilityData[]>([]);
   const [filterType, setFilterType] = useState<"all" | "high" | "low">("all");
   const [sortField, setSortField] = useState<"historicalVol" | "volRatio" | "dailyRange">(
     "historicalVol"
@@ -83,186 +55,21 @@ export default function VolatilityView({
 
   const colors = isDarkMode ? bloombergColors.dark : bloombergColors.light;
 
-  // Calculate volatility metrics from market data
-  useEffect(() => {
-    const calculateVolatilityData = () => {
-      const result: VolatilityData[] = [];
-
-      // Process Americas
-      if (marketData.americas) {
-        for (const index of marketData.americas) {
-          // Generate realistic volatility metrics based on existing data
-          const historicalVol = generateHistoricalVolatility(index);
-          const impliedVol = historicalVol * (1 + (Math.random() * 0.4 - 0.2)); // IV is usually close to HV but can vary
-          const volRatio = historicalVol / (10 + Math.random() * 5); // Compare to baseline volatility
-          const volTrend = Math.random() > 0.5 ? "up" : Math.random() > 0.5 ? "down" : "stable";
-          const dailyRange = Math.abs(index.pctChange) * (0.8 + Math.random() * 0.4); // Daily high-low range
-          const weeklyRange = dailyRange * (2 + Math.random()); // Weekly range is larger than daily
-          const rsi = 30 + Math.random() * 40; // RSI between 30 and 70 typically
-
-          result.push({
-            id: index.id,
-            region: "Americas",
-            historicalVol,
-            impliedVol,
-            volRatio,
-            volTrend: volTrend as "up" | "down" | "stable",
-            dailyRange,
-            weeklyRange,
-            rsi,
-            sparkline: generateVolatilitySparkline(
-              historicalVol,
-              volTrend as "up" | "down" | "stable"
-            ),
-            value: index.value,
-            change: index.change,
-            pctChange: index.pctChange,
-          });
-        }
-      }
-
-      // Process EMEA
-      if (marketData.emea) {
-        for (const index of marketData.emea) {
-          const historicalVol = generateHistoricalVolatility(index);
-          const impliedVol = historicalVol * (1 + (Math.random() * 0.4 - 0.2));
-          const volRatio = historicalVol / (10 + Math.random() * 5);
-          const volTrend = Math.random() > 0.5 ? "up" : Math.random() > 0.5 ? "down" : "stable";
-          const dailyRange = Math.abs(index.pctChange) * (0.8 + Math.random() * 0.4);
-          const weeklyRange = dailyRange * (2 + Math.random());
-          const rsi = 30 + Math.random() * 40;
-
-          result.push({
-            id: index.id,
-            region: "EMEA",
-            historicalVol,
-            impliedVol,
-            volRatio,
-            volTrend: volTrend as "up" | "down" | "stable",
-            dailyRange,
-            weeklyRange,
-            rsi,
-            sparkline: generateVolatilitySparkline(
-              historicalVol,
-              volTrend as "up" | "down" | "stable"
-            ),
-            value: index.value,
-            change: index.change,
-            pctChange: index.pctChange,
-          });
-        }
-      }
-
-      // Process Asia/Pacific
-      if (marketData.asiaPacific) {
-        for (const index of marketData.asiaPacific) {
-          const historicalVol = generateHistoricalVolatility(index);
-          const impliedVol = historicalVol * (1 + (Math.random() * 0.4 - 0.2));
-          const volRatio = historicalVol / (10 + Math.random() * 5);
-          const volTrend = Math.random() > 0.5 ? "up" : Math.random() > 0.5 ? "down" : "stable";
-          const dailyRange = Math.abs(index.pctChange) * (0.8 + Math.random() * 0.4);
-          const weeklyRange = dailyRange * (2 + Math.random());
-          const rsi = 30 + Math.random() * 40;
-
-          result.push({
-            id: index.id,
-            region: "Asia/Pacific",
-            historicalVol,
-            impliedVol,
-            volRatio,
-            volTrend: volTrend as "up" | "down" | "stable",
-            dailyRange,
-            weeklyRange,
-            rsi,
-            sparkline: generateVolatilitySparkline(
-              historicalVol,
-              volTrend as "up" | "down" | "stable"
-            ),
-            value: index.value,
-            change: index.change,
-            pctChange: index.pctChange,
-          });
-        }
-      }
-
-      return result;
-    };
-
-    const data = calculateVolatilityData();
-    setVolatilityData(data);
-  }, [marketData]);
-
-  // Generate realistic historical volatility based on market data
-  const generateHistoricalVolatility = (index: MarketIndex): number => {
-    // Base volatility on absolute percentage change and add some randomness
-    const baseVol = Math.abs(index.pctChange) * (1.5 + Math.random());
-
-    // Add some market-specific adjustments
-    let adjustedVol = baseVol;
-
-    // Emerging markets tend to be more volatile
-    if (
-      index.id.includes("IBOVESPA") ||
-      index.id.includes("HANG SENG") ||
-      index.id.includes("CSI 300")
-    ) {
-      adjustedVol *= 1.3;
-    }
-
-    // Major indices tend to be less volatile
-    if (
-      index.id.includes("S&P 500") ||
-      index.id.includes("DOW JONES") ||
-      index.id.includes("FTSE 100")
-    ) {
-      adjustedVol *= 0.8;
-    }
-
-    // Ensure volatility is within realistic bounds (5% to 35%)
-    return Math.max(5, Math.min(35, adjustedVol));
-  };
-
-  // Generate volatility sparkline data
-  const generateVolatilitySparkline = (
-    baseVol: number,
-    trend: "up" | "down" | "stable"
-  ): number[] => {
-    const result = [];
-    let currentVol = baseVol * 0.8; // Start a bit lower than current
-
-    for (let i = 0; i < 10; i++) {
-      // Add some randomness
-      const noise = (Math.random() - 0.5) * 2;
-
-      // Apply trend
-      if (trend === "up") {
-        currentVol += baseVol * 0.05 + noise;
-      } else if (trend === "down") {
-        currentVol -= baseVol * 0.05 - noise;
-      } else {
-        currentVol += noise;
-      }
-
-      // Keep within bounds
-      currentVol = Math.max(baseVol * 0.5, Math.min(baseVol * 1.5, currentVol));
-
-      result.push(currentVol);
-    }
-
-    // Normalize to 0-1 range for sparkline
-    const min = Math.min(...result);
-    const max = Math.max(...result);
-    const range = max - min || 1;
-
-    return result.map((val) => (val - min) / range);
-  };
+  // Metrics come from the server, calculated from daily closes
+  const volatilityData: VolatilityData[] = (
+    Object.entries(REGION_NAMES) as [RegionKey, string][]
+  ).flatMap(([regionKey, region]) =>
+    (marketData?.[regionKey] ?? []).flatMap(({ id, value, pctChange, volatility }) =>
+      volatility ? [{ ...volatility, id, region, regionKey, value, pctChange }] : []
+    )
+  );
 
   // Filter and sort volatility data
   const getFilteredAndSortedData = () => {
     return volatilityData
       .filter((item) => {
         // Filter by region
-        if (!showRegions[item.region.toLowerCase()]) {
+        if (!showRegions[item.regionKey]) {
           return false;
         }
 
@@ -281,10 +88,11 @@ export default function VolatilityView({
         const aValue = a[sortField];
         const bValue = b[sortField];
 
-        if (sortOrder === "asc") {
-          return aValue - bValue;
+        // Unavailable values go last in either order
+        if (aValue === null || bValue === null) {
+          return Number(aValue === null) - Number(bValue === null);
         }
-        return bValue - aValue;
+        return sortOrder === "asc" ? aValue - bValue : bValue - aValue;
       });
   };
 
@@ -327,7 +135,7 @@ export default function VolatilityView({
   };
 
   // Get trend icon
-  const getTrendIcon = (trend: "up" | "down" | "stable") => {
+  const getTrendIcon = (trend: VolatilityMetrics["volTrend"]) => {
     if (trend === "up") return <TrendingUp className={`h-3 w-3 text-[${colors.negative}]`} />;
     if (trend === "down") return <TrendingDown className={`h-3 w-3 text-[${colors.positive}]`} />;
     return <span className="text-gray-500">—</span>;
@@ -469,7 +277,9 @@ export default function VolatilityView({
             {filteredData.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} className="text-center py-4">
-                  No indices match the current filter criteria
+                  {volatilityData.length > 0
+                    ? "No indices match the current filter criteria"
+                    : "Volatility data is unavailable right now"}
                 </TableCell>
               </TableRow>
             ) : (
@@ -482,8 +292,8 @@ export default function VolatilityView({
                     <div className="flex flex-col">
                       <span className={`text-[${colors.accent}] text-xs`}>{item.id}</span>
                       <span className={`text-[${colors.textSecondary}] text-xs`}>
-                        {item.value.toFixed(2)} ({item.pctChange > 0 ? "+" : ""}
-                        {item.pctChange.toFixed(2)}%)
+                        {formatNumber(item.value)} (
+                        {formatNumber(item.pctChange, { sign: true, suffix: "%" })})
                       </span>
                     </div>
                   </TableCell>
@@ -491,30 +301,30 @@ export default function VolatilityView({
                   <TableCell
                     className={`px-2 py-1 text-right text-xs ${getVolatilityColorClass(item.historicalVol)}`}
                   >
-                    {item.historicalVol.toFixed(2)}%
+                    {formatNumber(item.historicalVol, { suffix: "%" })}
                   </TableCell>
                   <TableCell
-                    className={`px-2 py-1 text-right text-xs ${getVolatilityColorClass(item.impliedVol || 0)}`}
+                    className={`px-2 py-1 text-right text-xs ${item.impliedVol === null ? "" : getVolatilityColorClass(item.impliedVol)}`}
                   >
-                    {item.impliedVol?.toFixed(2)}%
+                    {formatNumber(item.impliedVol, { suffix: "%" })}
                   </TableCell>
                   <TableCell className="px-2 py-1 text-center">
                     {getTrendIcon(item.volTrend)}
                   </TableCell>
                   <TableCell className="px-2 py-1 text-right text-xs">
-                    {item.volRatio.toFixed(2)}x
+                    {formatNumber(item.volRatio, { suffix: "x" })}
                   </TableCell>
                   <TableCell className="px-2 py-1 text-right text-xs">
-                    {item.dailyRange.toFixed(2)}%
+                    {formatNumber(item.dailyRange, { suffix: "%" })}
                   </TableCell>
                   <TableCell className="px-2 py-1 text-right text-xs hidden sm:table-cell">
-                    {item.weeklyRange.toFixed(2)}%
+                    {formatNumber(item.weeklyRange, { suffix: "%" })}
                   </TableCell>
                   <TableCell className="px-2 py-1 w-[100px] hidden md:table-cell">
                     <div className="flex justify-center">
                       <Sparkline
                         data1={[]}
-                        data2={item.sparkline}
+                        data2={item.history}
                         width={80}
                         height={20}
                         color1={colors.sparklineGray}
@@ -525,7 +335,7 @@ export default function VolatilityView({
                   <TableCell className="px-2 py-1 text-right hidden md:table-cell">
                     <div className="w-16">
                       <Progress value={item.rsi} max={100} className="h-2" />
-                      <div className="text-xs mt-1 text-right">{item.rsi?.toFixed(1)}</div>
+                      <div className="text-xs mt-1 text-right">{formatNumber(item.rsi)}</div>
                     </div>
                   </TableCell>
                 </TableRow>

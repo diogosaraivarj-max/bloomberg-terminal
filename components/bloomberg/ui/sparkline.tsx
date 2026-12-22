@@ -9,17 +9,15 @@ interface SparklineProps {
   height?: number;
   color1?: string;
   color2?: string;
-  isRealData?: boolean;
 }
 
 export function Sparkline({
-  data1 = [0, 1, 0.5, 0.7, 0.9, 0.8, 1, 0.5],
-  data2 = [0.5, 0.6, 0.4, 0.7, 0.5, 0.8, 0.6, 0.7],
+  data1 = [],
+  data2 = [],
   width = 80,
   height = 20,
   color1 = "#666666",
   color2 = "#4CAF50",
-  isRealData = false,
 }: SparklineProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -40,13 +38,15 @@ export function Sparkline({
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
 
+    // Both halves share one scale, so the two periods can be compared
+    const allValues = [...data1, ...data2];
+    const yMin = Math.min(...allValues);
+    const yRange = Math.max(...allValues) - yMin || 1;
+
     const drawSparkline = (data: number[], startX: number, endX: number, color: string) => {
-      if (!data || data.length === 0) return;
+      if (data.length < 2) return;
 
       const xScale = (endX - startX) / (data.length - 1);
-      const yMin = Math.min(...data);
-      const yMax = Math.max(...data);
-      const yRange = yMax - yMin || 1;
 
       // Scale to leave some padding
       const padding = height * 0.1;
@@ -76,16 +76,9 @@ export function Sparkline({
     // Draw first sparkline (gray)
     drawSparkline(data1, 0, width / 2, color1);
 
-    // Draw second sparkline (colored)
-    drawSparkline(data2, width / 2, width, color2);
-
-    // If using real data, add a small indicator
-    if (isRealData) {
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "6px sans-serif";
-      ctx.fillText("R", width - 6, 6);
-    }
-  }, [data1, data2, width, height, color1, color2, isRealData]);
+    // Draw second sparkline (colored), over the full width if it is alone
+    drawSparkline(data2, data1.length > 0 ? width / 2 : 0, width, color2);
+  }, [data1, data2, width, height, color1, color2]);
 
   return <canvas ref={canvasRef} width={width} height={height} className="inline-block" />;
 }

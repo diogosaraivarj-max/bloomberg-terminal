@@ -18,35 +18,18 @@ import {
 import { ArrowDown, ArrowLeft, ArrowUp, Filter, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BloombergButton } from "../core/bloomberg-button";
+import { formatNumber, formatQuoteTime, signColor } from "../lib/format";
+import { REGION_NAMES } from "../lib/regions";
 import { bloombergColors } from "../lib/theme-config";
+import type { MarketData, MarketItem, RegionKey } from "../types";
 import { Sparkline } from "../ui/sparkline";
 
-interface MarketIndex {
-  id: string;
-  num: string;
-  rmi: string;
-  value: number;
-  change: number;
-  pctChange: number;
-  avat: number;
-  time: string;
-  ytd: number;
-  ytdCur: number;
-  sparkline1?: number[];
-  sparkline2?: number[];
-  twoDayData?: { date: string; value: number }[];
-  region?: string;
-}
+type MarketIndex = MarketItem & { region: string; regionKey: RegionKey };
 
 interface MarketMoversViewProps {
   isDarkMode: boolean;
   onBack: () => void;
-  marketData: {
-    americas: MarketIndex[];
-    emea: MarketIndex[];
-    asiaPacific: MarketIndex[];
-    lastUpdated?: string;
-  };
+  marketData?: MarketData;
   onRefresh: () => void;
   isLoading: boolean;
 }
@@ -75,38 +58,25 @@ export default function MarketMoversView({
     // Combine all regions into a single array
     const allIndices: MarketIndex[] = [];
 
-    if (marketData.americas) {
-      for (const index of marketData.americas) {
-        allIndices.push({ ...index, region: "Americas" });
-      }
-    }
-
-    if (marketData.emea) {
-      for (const index of marketData.emea) {
-        allIndices.push({ ...index, region: "EMEA" });
-      }
-    }
-
-    if (marketData.asiaPacific) {
-      for (const index of marketData.asiaPacific) {
-        allIndices.push({ ...index, region: "Asia/Pacific" });
+    for (const [regionKey, region] of Object.entries(REGION_NAMES) as [RegionKey, string][]) {
+      for (const item of marketData?.[regionKey] ?? []) {
+        allIndices.push({ ...item, region, regionKey });
       }
     }
 
     // Filter based on selected criteria
     const filtered = allIndices.filter((index) => {
       // Filter by region
-      if (!showRegions[index.region?.toLowerCase() || ""]) {
+      if (!showRegions[index.regionKey]) {
         return false;
       }
 
+      // Without a price change there is no movement to rank
+      if (index.pctChange === null) return false;
+
       // Filter by movement type
-      if (filterType === "gainers" && index.pctChange <= 0) {
-        return false;
-      }
-      if (filterType === "losers" && index.pctChange >= 0) {
-        return false;
-      }
+      if (filterType === "gainers" && index.pctChange <= 0) return false;
+      if (filterType === "losers" && index.pctChange >= 0) return false;
 
       // Filter by minimum movement
       return Math.abs(index.pctChange) >= minMove;
@@ -114,10 +84,8 @@ export default function MarketMoversView({
 
     // Sort by percentage change
     filtered.sort((a, b) => {
-      if (sortOrder === "desc") {
-        return Math.abs(b.pctChange) - Math.abs(a.pctChange);
-      }
-      return Math.abs(a.pctChange) - Math.abs(b.pctChange);
+      const difference = Math.abs(b.pctChange ?? 0) - Math.abs(a.pctChange ?? 0);
+      return sortOrder === "desc" ? difference : -difference;
     });
 
     setSortedIndices(filtered);
@@ -263,7 +231,9 @@ export default function MarketMoversView({
             {sortedIndices.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="text-center py-4">
-                  No indices match the current filter criteria
+                  {marketData?.dataSource === "yahoo-finance"
+                    ? "No indices match the current filter criteria"
+                    : "Market data is unavailable right now"}
                 </TableCell>
               </TableRow>
             ) : (
@@ -271,9 +241,9 @@ export default function MarketMoversView({
                 <TableRow
                   key={`${item.id}-${index}`}
                   className={`border-b border-[${colors.border}] ${
-                    item.pctChange > 0
+                    (item.pctChange ?? 0) > 0
                       ? "bg-green-900/10"
-                      : item.pctChange < 0
+                      : (item.pctChange ?? 0) < 0
                         ? "bg-red-900/10"
                         : ""
                   }`}
@@ -288,52 +258,44 @@ export default function MarketMoversView({
                   <TableCell className={`px-2 py-1 w-[100px] bg-[${colors.surface}]`}>
                     <div className="flex justify-center">
                       <Sparkline
-                        data1={item.sparkline1 || [0.5, 0.6, 0.4, 0.7, 0.5, 0.8, 0.6, 0.7]}
-                        data2={item.sparkline2 || [0.7, 0.5, 0.8, 0.6, 0.9, 0.7, 1.0, 0.8]}
+                        data1={item.sparkline1}
+                        data2={item.sparkline2}
                         width={80}
                         height={20}
                         color1={colors.sparklineGray}
-                        color2={item.change > 0 ? colors.positive : colors.negative}
-                        isRealData={!!item.twoDayData}
+                        color2={(item.change ?? 0) > 0 ? colors.positive : colors.negative}
                       />
                     </div>
                   </TableCell>
                   <TableCell
                     className={`px-2 py-1 text-right text-[${isDarkMode ? "#f5f5b8" : "#8b7500"}] text-xs`}
                   >
-                    {typeof item.value === "number" ? item.value.toFixed(2) : "N/A"}
+                    {formatNumber(item.value)}
                   </TableCell>
                   <TableCell
-                    className={`px-2 py-1 text-right text-xs ${
-                      item.change > 0 ? `text-[${colors.positive}]` : `text-[${colors.negative}]`
-                    }`}
+                    className="px-2 py-1 text-right text-xs"
+                    style={{ color: signColor(item.change, colors) }}
                   >
-                    {typeof item.change === "number"
-                      ? (item.change > 0 ? "+" : "") + item.change.toFixed(2)
-                      : "N/A"}
+                    {formatNumber(item.change, { sign: true })}
                   </TableCell>
                   <TableCell
-                    className={`px-2 py-1 text-right text-xs ${
-                      item.pctChange > 0 ? `text-[${colors.positive}]` : `text-[${colors.negative}]`
-                    } ${getMovementClass(item.pctChange)}`}
+                    className={`px-2 py-1 text-right text-xs ${getMovementClass(item.pctChange ?? 0)}`}
+                    style={{ color: signColor(item.pctChange, colors) }}
                   >
-                    {typeof item.pctChange === "number"
-                      ? `${item.pctChange > 0 ? "+" : ""}${item.pctChange.toFixed(2)}%`
-                      : "N/A"}
+                    {formatNumber(item.pctChange, { sign: true, suffix: "%" })}
                   </TableCell>
                   <TableCell
                     className={`px-2 py-1 text-right text-[${
                       isDarkMode ? "#f5f5b8" : "#8b7500"
                     }] text-xs hidden sm:table-cell`}
                   >
-                    {item.time || "N/A"}
+                    {formatQuoteTime(item.time)}
                   </TableCell>
                   <TableCell
-                    className={`px-2 py-1 text-right text-xs ${
-                      item.ytd > 0 ? `text-[${colors.positive}]` : `text-[${colors.negative}]`
-                    } hidden md:table-cell`}
+                    className="px-2 py-1 text-right text-xs hidden md:table-cell"
+                    style={{ color: signColor(item.ytd, colors) }}
                   >
-                    {typeof item.ytd === "number" ? `${item.ytd.toFixed(2)}%` : "N/A"}
+                    {formatNumber(item.ytd, { suffix: "%" })}
                   </TableCell>
                 </TableRow>
               ))

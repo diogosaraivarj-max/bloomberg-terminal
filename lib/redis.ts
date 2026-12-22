@@ -1,32 +1,11 @@
 import { Redis } from "@upstash/redis";
 
-// Use new environment variable names with fallback to old names for backward compatibility
-const url = process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+// KV_* names are what Vercel's Upstash integration sets.
+const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
-// Create a more robust Redis client with error handling
-let redisClient: Redis;
-
-try {
-  redisClient = new Redis({
-    url: url,
-    token: token,
-    retry: {
-      retries: 3,
-      backoff: (retryCount) => Math.min(Math.exp(retryCount) * 50, 1000),
-    },
-  });
-  console.log("Redis client initialized");
-} catch (error) {
-  console.error("Failed to initialize Redis client:", error);
-  // Create a fallback Redis client that will gracefully fail
-  redisClient = {
-    get: async () => null,
-    set: async () => null,
-    ping: async () => {
-      throw new Error("Redis not available");
-    },
-  } as unknown as Redis;
-}
-
-export const redis = redisClient;
+/** Redis is optional: null when it is not configured, and callers fall back to memory. */
+export const redis: Redis | null =
+  url?.startsWith("https://") && token
+    ? new Redis({ url, token, retry: { retries: 1, backoff: () => 100 } })
+    : null;

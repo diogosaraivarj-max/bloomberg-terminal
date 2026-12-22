@@ -4,8 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChat } from "@ai-sdk/react";
 import { RefreshCw, Send, X } from "lucide-react";
-import { useState } from "react";
 import { BloombergButton } from "../core/bloomberg-button";
+import { summarizeItem } from "../lib/format";
 import type { MarketItem } from "../types";
 
 interface AiMarketAnalysisProps {
@@ -27,8 +27,6 @@ export function AiMarketAnalysis({
   benchmarkSecurity,
   colors,
 }: AiMarketAnalysisProps) {
-  const [commentaryMode, setCommentaryMode] = useState<boolean>(true);
-
   // Use the AI SDK's useChat hook for streaming responses
   const {
     messages,
@@ -37,16 +35,15 @@ export function AiMarketAnalysis({
     handleSubmit,
     isLoading,
     error,
-    reload,
-    stop,
+    append,
     setMessages,
   } = useChat({
     api: "/api/ai",
     // Include market data in the request
     body: {
       marketData: {
-        selectedSecurity,
-        benchmarkSecurity,
+        selectedSecurity: summarizeItem(selectedSecurity),
+        benchmarkSecurity: summarizeItem(benchmarkSecurity),
       },
     },
     id: "market-analysis",
@@ -54,19 +51,10 @@ export function AiMarketAnalysis({
 
   // Generate market commentary
   const generateCommentary = () => {
-    setCommentaryMode(true);
-    setMessages([
-      {
-        id: "system-1",
-        role: "system",
-        content: "You are an AI financial analyst. Provide a brief market commentary.",
-      },
-      {
-        id: "user-1",
-        role: "user",
-        content: `Provide a brief market commentary on ${selectedSecurity?.id} compared to ${benchmarkSecurity?.id}.`,
-      },
-    ]);
+    append({
+      role: "user",
+      content: `Provide a brief market commentary on ${selectedSecurity?.id} compared to ${benchmarkSecurity?.id}.`,
+    });
   };
 
   const clearChat = () => {

@@ -141,7 +141,7 @@ export function TerminalFilterBar({ isDarkMode, watchlists }: TerminalFilterBarP
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <BloombergButton color={showCAD ? "green" : "red"} className="flex items-center gap-1">
-            <span>{showCAD ? "CAD" : "USD"}</span>
+            <span>YtdCur {showCAD ? "CAD" : "USD"}</span>
             <ChevronDown className="h-3 w-3 sm:h-4 sm:w-4" />
           </BloombergButton>
         </DropdownMenuTrigger>

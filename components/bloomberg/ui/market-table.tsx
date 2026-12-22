@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { useAtom } from "jotai";
 import { MarketSection } from ".";
-import { filtersAtom, show10DAtom, showAvatAtom } from "../atoms";
+import { filtersAtom, showAvatAtom, showYTDAtom } from "../atoms";
 import { useMarketDataQuery } from "../hooks";
 import { bloombergColors, cn } from "../lib/theme-config";
 import type { FilterState, MarketData } from "../types";
@@ -26,6 +26,7 @@ export function MarketTable({ data, isDarkMode }: MarketTableProps) {
   const { updatedCells, updatedSparklines } = useMarketDataQuery();
   const [filters] = useAtom(filtersAtom);
   const [showAvat] = useAtom(showAvatAtom);
+  const [showYTD] = useAtom(showYTDAtom);
   const colors = isDarkMode ? bloombergColors.dark : bloombergColors.light;
 
   // Safety check for data
@@ -52,7 +53,7 @@ export function MarketTable({ data, isDarkMode }: MarketTableProps) {
           <TableHead className="px-2 py-1 text-center">RMI</TableHead>
           <TableHead className={`px-2 py-1 text-center bg-[${colors.surface}]`}>2Day</TableHead>
           <TableHead className="px-2 py-1 text-right">Value</TableHead>
-          <TableHead className="px-2 py-1 text-right">Net Chg</TableHead>
+          <TableHead className="px-2 py-1 text-right">{showYTD ? "%Chg YTD" : "Net Chg"}</TableHead>
           <TableHead className="px-2 py-1 text-right">%Chg</TableHead>
           <TableHead className={`px-2 py-1 text-right ${showAvat ? "sm:table-cell" : "hidden"}`}>
             Δ AVAT
@@ -65,6 +66,7 @@ export function MarketTable({ data, isDarkMode }: MarketTableProps) {
       <TableBody>
         <MarketSection
           title="Americas"
+          region="americas"
           items={data.americas || []}
           sectionNum="1)"
           isDarkMode={isDarkMode}
@@ -73,6 +75,7 @@ export function MarketTable({ data, isDarkMode }: MarketTableProps) {
         />
         <MarketSection
           title="EMEA"
+          region="emea"
           items={data.emea || []}
           sectionNum="2)"
           isDarkMode={isDarkMode}
@@ -81,6 +84,7 @@ export function MarketTable({ data, isDarkMode }: MarketTableProps) {
         />
         <MarketSection
           title="Asia/Pacific"
+          region="asiaPacific"
           items={data.asiaPacific || []}
           sectionNum="3)"
           isDarkMode={isDarkMode}

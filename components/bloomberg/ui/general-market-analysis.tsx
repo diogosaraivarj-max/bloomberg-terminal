@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useChat } from "@ai-sdk/react";
 import { RefreshCw, Send, X } from "lucide-react";
 import { BloombergButton } from "../core/bloomberg-button";
+import { summarizeMarket } from "../lib/format";
 import type { MarketData } from "../types";
 
 interface GeneralMarketAnalysisProps {
@@ -22,33 +23,33 @@ interface GeneralMarketAnalysisProps {
 
 export function GeneralMarketAnalysis({ marketData, colors }: GeneralMarketAnalysisProps) {
   // Use the AI SDK's useChat hook for streaming responses
-  const { messages, input, handleInputChange, handleSubmit, isLoading, error, setMessages } =
-    useChat({
-      api: "/api/ai",
-      // Include market data in the request
-      body: {
-        marketData: {
-          fullMarketData: marketData,
-        },
+  const {
+    messages,
+    input,
+    handleInputChange,
+    handleSubmit,
+    isLoading,
+    error,
+    setMessages,
+    append,
+  } = useChat({
+    api: "/api/ai",
+    // Include market data in the request
+    body: {
+      marketData: {
+        fullMarketData: summarizeMarket(marketData),
       },
-      id: "general-market-analysis",
-    });
+    },
+    id: "general-market-analysis",
+  });
 
   // Generate market overview
   const generateMarketOverview = () => {
-    setMessages([
-      {
-        id: "system-1",
-        role: "system",
-        content: "You are an AI financial analyst. Provide a brief market overview.",
-      },
-      {
-        id: "user-1",
-        role: "user",
-        content:
-          "Provide a brief overview of the current market conditions based on the data provided.",
-      },
-    ]);
+    append({
+      role: "user",
+      content:
+        "Provide a brief overview of the current market conditions based on the data provided.",
+    });
   };
 
   const clearChat = () => {

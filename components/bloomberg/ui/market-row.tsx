@@ -18,13 +18,13 @@ import {
   showVolatilityAtom,
   showYTDAtom,
 } from "../atoms";
-import { convertToCAD, formatCurrency } from "../lib/currency-utils";
+import { formatNumber, formatQuoteTime, signColor } from "../lib/format";
 import { bloombergColors, cn } from "../lib/theme-config";
-import type { MarketItem } from "../types";
+import type { MarketItem, RegionKey } from "../types";
 
 type MarketRowProps = {
   item: MarketItem;
-  region: string;
+  region: RegionKey;
   isDarkMode: boolean;
   updatedCells: Record<string, boolean>;
   updatedSparklines: Record<string, boolean>;
@@ -59,19 +59,15 @@ export function MarketRow({
   // Handle RMI cell click to navigate to RMI view
   const handleRmiClick = () => {
     // Set the region based on the current row's region
-    if (region === "americas") {
-      setSelectedRegion("americas");
-    } else if (region === "emea") {
-      setSelectedRegion("emea");
-    } else if (region === "asiapacific") {
-      setSelectedRegion("asiaPacific");
-    }
+    setSelectedRegion(region);
     // Set the selected security and default benchmark
     setSelectedSecurity(item.id);
-    setBenchmarkIndex("SPX:IND"); // Default benchmark
+    setBenchmarkIndex("S&P 500"); // Default benchmark
     // Navigate to RMI view
     setCurrentView("rmi");
   };
+
+  const ytdInCurrency = showCAD ? item.ytdCad : item.ytdCur;
 
   return (
     <TableRow className={`border-b border-[${colors.border}]`}>
@@ -96,7 +92,7 @@ export function MarketRow({
         item={item}
         region={region}
         isDarkMode={isDarkMode}
-        isHighlighted={updatedSparklines[`${region}-${item.id}-sparkline`]}
+        isHighlighted={updatedSparklines[`${region}-${item.id}`]}
       />
 
       <TableCell
@@ -106,62 +102,46 @@ export function MarketRow({
             "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
         )}
       >
-        {typeof item.value === "number" ? (
-          showCAD ? (
-            <span title={`USD: ${item.value.toFixed(2)}`}>
-              {formatCurrency(convertToCAD(item.value), "CAD")}
-            </span>
-          ) : (
-            formatCurrency(item.value, "USD")
-          )
+        <span title={item.stale ? "Source failing: last known quote" : undefined}>
+          {formatNumber(item.value)}
+          {item.stale && "*"}
+        </span>
+      </TableCell>
+      <TableCell
+        className={cn(
+          "px-2 py-1 text-right text-xs",
+          updatedCells[`${region}-${item.id}-change`] &&
+            "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
+        )}
+        style={{ color: signColor(showYTD ? item.ytd : item.change, colors) }}
+      >
+        {showYTD ? (
+          <span title={`Daily change: ${formatNumber(item.change, { sign: true })}`}>
+            {formatNumber(item.ytd, { sign: true, suffix: "%" })}
+          </span>
         ) : (
-          "N/A"
+          formatNumber(item.change, { sign: true })
         )}
       </TableCell>
       <TableCell
         className={cn(
           "px-2 py-1 text-right text-xs",
-          showYTD
-            ? item.ytd > 0
-              ? `text-[${colors.positive}]`
-              : `text-[${colors.negative}]`
-            : item.change > 0
-              ? `text-[${colors.positive}]`
-              : `text-[${colors.negative}]`,
-          updatedCells[`${region}-${item.id}-change`] &&
-            "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
-        )}
-      >
-        {showYTD ? (
-          <span title={`Daily change: ${item.change > 0 ? "+" : ""}${item.change.toFixed(2)}`}>
-            {item.ytd > 0 ? "+" : ""}
-            {item.ytd.toFixed(2)}%
-          </span>
-        ) : typeof item.change === "number" ? (
-          (item.change > 0 ? "+" : "") + item.change.toFixed(2)
-        ) : (
-          "N/A"
-        )}
-      </TableCell>
-      <TableCell
-        className={cn(
-          `px-2 py-1 text-right text-xs ${item.pctChange > 0 ? `text-[${colors.positive}]` : `text-[${colors.negative}]`}`,
           updatedCells[`${region}-${item.id}-pctChange`] &&
             "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
         )}
+        style={{ color: signColor(item.pctChange, colors) }}
       >
-        {typeof item.pctChange === "number"
-          ? `${item.pctChange > 0 ? "+" : ""}${item.pctChange.toFixed(2)}%`
-          : "N/A"}
+        {formatNumber(item.pctChange, { sign: true, suffix: "%" })}
       </TableCell>
       <TableCell
         className={cn(
-          `px-2 py-1 text-right text-xs ${item.avat > 0 ? `text-[${colors.positive}]` : `text-[${colors.negative}]`} ${showAvat ? "sm:table-cell" : "hidden"}`,
+          `px-2 py-1 text-right text-xs ${showAvat ? "sm:table-cell" : "hidden"}`,
           updatedCells[`${region}-${item.id}-avat`] &&
             "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
         )}
+        style={{ color: signColor(item.avat, colors) }}
       >
-        {typeof item.avat === "number" ? `${item.avat.toFixed(2)}%` : "N/A"}
+        {formatNumber(item.avat, { suffix: "%" })}
       </TableCell>
       <TableCell
         className={cn(
@@ -170,25 +150,27 @@ export function MarketRow({
             "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
         )}
       >
-        {item.time || "N/A"}
+        {formatQuoteTime(item.time)}
       </TableCell>
       <TableCell
         className={cn(
-          `px-2 py-1 text-right text-xs ${item.ytd > 0 ? `text-[${colors.positive}]` : `text-[${colors.negative}]`} hidden md:table-cell`,
+          "px-2 py-1 text-right text-xs hidden md:table-cell",
           updatedCells[`${region}-${item.id}-ytd`] &&
             "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
         )}
+        style={{ color: signColor(item.ytd, colors) }}
       >
-        {typeof item.ytd === "number" ? `${item.ytd.toFixed(2)}%` : "N/A"}
+        {formatNumber(item.ytd, { suffix: "%" })}
       </TableCell>
       <TableCell
         className={cn(
-          `px-2 py-1 text-right text-xs ${item.ytdCur > 0 ? `text-[${colors.positive}]` : `text-[${colors.negative}]`} hidden md:table-cell`,
+          "px-2 py-1 text-right text-xs hidden md:table-cell",
           updatedCells[`${region}-${item.id}-ytdCur`] &&
             "bg-yellow-300 dark:bg-yellow-900 transition-colors duration-500"
         )}
+        style={{ color: signColor(ytdInCurrency, colors) }}
       >
-        {typeof item.ytdCur === "number" ? `${item.ytdCur.toFixed(2)}%` : "N/A"}
+        {formatNumber(ytdInCurrency, { suffix: "%" })}
       </TableCell>
     </TableRow>
   );

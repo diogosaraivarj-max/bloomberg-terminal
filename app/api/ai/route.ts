@@ -69,8 +69,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // In development, also allow localhost origins if no origins are specified
-    if (process.env.NODE_ENV === "development" && allowedOrigins.length === 0) {
+    // In development, always allow localhost, on whatever port Next.js picked
+    if (
+      process.env.NODE_ENV === "development" &&
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    ) {
+      allowedOrigins.push(origin);
+    } else if (process.env.NODE_ENV === "development" && allowedOrigins.length === 0) {
       allowedOrigins.push("http://localhost:3000");
     }
 
@@ -79,6 +84,12 @@ export async function POST(req: NextRequest) {
       return new Response(JSON.stringify({ error: "Unauthorized origin" }), {
         status: 403,
         headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (!process.env.OPENAI_API_KEY) {
+      return new Response("AI is not configured: set OPENAI_API_KEY in .env.local", {
+        status: 503,
       });
     }
 
@@ -107,6 +118,7 @@ export async function POST(req: NextRequest) {
     const systemPrompt = `You are an AI financial analyst for a Bloomberg Terminal clone.
 You provide concise, insightful commentary and answer questions about market data.
 Current market data context: ${sanitizedMarketData}
+A null value means the figure is unavailable; say so instead of estimating it.
 Keep responses brief, professional, and focused on financial insights.
 Never provide investment advice or make specific trading recommendations.`;
 
